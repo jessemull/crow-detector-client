@@ -337,7 +337,8 @@ jobs:
             [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
             *) echo "Backup key must be 14 digits"; exit 1 ;;
           esac
-          if ! aws s3 ls "s3://$AWS_S3_BACKUP_BUCKET/$BACKUP_DIR/" | grep -q .; then
+          backup_listing="$(aws s3 ls "s3://$AWS_S3_BACKUP_BUCKET/$BACKUP_DIR/")"
+          if [ -z "$backup_listing" ]; then
             echo "Refusing to restore an empty backup"
             exit 1
           fi

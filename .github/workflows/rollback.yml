@@ -47,7 +47,8 @@ jobs:
             echo "Refusing to roll back without both bucket names"
             exit 1
           fi
-          if ! aws s3 ls "s3://$AWS_S3_BUCKET_BACKUP/$BACKUP_KEY/" | grep -q .; then
+          backup_listing="$(aws s3 ls "s3://$AWS_S3_BUCKET_BACKUP/$BACKUP_KEY/")"
+          if [ -z "$backup_listing" ]; then
             echo "Refusing to restore an empty or missing backup"
             exit 1
           fi

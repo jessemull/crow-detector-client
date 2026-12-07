@@ -1,0 +1,177 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  GitHub Actions OIDC roles for crow-detector-client (separate test/dev and
+  production). Deploy once per account (CreateOidcProvider=false when the
+  provider already exists). Requires human review per docs/GOVERNANCE.md.
+  Pass CloudFront distribution IDs from each S3/CloudFront stack output, then
+  set AWS_ROLE_TO_ASSUME_DEV to RoleArnDev and AWS_ROLE_TO_ASSUME_PROD to
+  RoleArnProd. Workflows use GitHub environments named test and production.
+  The Dev role keeps RoleName crow-detector-github-actions-${GitHubRepo} so
+  an in-place stack update can tighten the existing role without renaming it.
+
+Parameters:
+  GitHubOrg:
+    Type: String
+    Default: jessemull
+  GitHubRepo:
+    Type: String
+    Default: crow-detector-client
+  CreateOidcProvider:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >
+      true only for the first stack in the account that should own the GitHub
+      OIDC provider. Never flip a stack that already created the provider to
+      false — CloudFormation would drop the resource from the stack. Prefer
+      leaving this true when this stack owns the provider and relying on
+      DeletionPolicy Retain; use false when another stack already owns
+      token.actions.githubusercontent.com.
+  DevCloudFrontDistributionId:
+    Type: String
+    Description: >
+      CloudFrontDistributionId output from the test/dev S3+CloudFront stack
+      (secrets.AWS_CLOUDFRONT_DISTRIBUTION_ID_DEV).
+  ProdCloudFrontDistributionId:
+    Type: String
+    Description: >
+      CloudFrontDistributionId output from the prod S3+CloudFront stack
+      (secrets.AWS_CLOUDFRONT_DISTRIBUTION_ID_PROD).
+  BucketNamePrefix:
+    Type: String
+    Default: crow-detector-client
+    Description: >
+      BucketName parameter used by the S3/CloudFront stack. Buckets are
+      ${prefix}-${env}, ${prefix}-backup-${env}, and ${prefix}-logs-${env}
+      with env dev|prod.
+
+Conditions:
+  ShouldCreateProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+
+  # Logical ID kept as GitHubActionsDeployRole so an existing stack update
+  # mutates the live role in place instead of replacing it.
+  GitHubActionsDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'crow-detector-github-actions-${GitHubRepo}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateProvider
+                - !Ref GitHubOidcProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubOrg}/${GitHubRepo}:ref:refs/heads/main'
+                  - !Sub 'repo:${GitHubOrg}/${GitHubRepo}:environment:test'
+      Policies:
+        - PolicyName: DeployCrowDetectorClientDev
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ClientS3BucketsDev
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                  - s3:ListBucketMultipartUploads
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-dev'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-dev/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-backup-dev'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-backup-dev/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-logs-dev'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-logs-dev/*'
+              - Sid: CloudFrontInvalidationDev
+                Effect: Allow
+                Action:
+                  - cloudfront:CreateInvalidation
+                  - cloudfront:GetInvalidation
+                  - cloudfront:ListInvalidations
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DevCloudFrontDistributionId}'
+
+  GitHubActionsDeployRoleProd:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'crow-detector-github-actions-${GitHubRepo}-prod'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateProvider
+                - !Ref GitHubOidcProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubOrg}/${GitHubRepo}:environment:production'
+      Policies:
+        - PolicyName: DeployCrowDetectorClientProd
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ClientS3BucketsProd
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                  - s3:ListBucketMultipartUploads
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-prod'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-prod/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-backup-prod'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-backup-prod/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-logs-prod'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${BucketNamePrefix}-logs-prod/*'
+              - Sid: CloudFrontInvalidationProd
+                Effect: Allow
+                Action:
+                  - cloudfront:CreateInvalidation
+                  - cloudfront:GetInvalidation
+                  - cloudfront:ListInvalidations
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${ProdCloudFrontDistributionId}'
+
+Outputs:
+  RoleArnDev:
+    Description: Set as AWS_ROLE_TO_ASSUME_DEV (merge + test deploys)
+    Value: !GetAtt GitHubActionsDeployRole.Arn
+  RoleArnProd:
+    Description: Set as AWS_ROLE_TO_ASSUME_PROD (production deploys only)
+    Value: !GetAtt GitHubActionsDeployRoleProd.Arn

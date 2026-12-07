@@ -18,14 +18,17 @@ describe('Porch page', () => {
     process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api-dev.example.com';
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => [
-        {
-          name: 'clip-1.mp4',
-          recordedAt: '2026-11-14T20:00:00.000Z',
-          playbackUrl: 'https://cdn.example.com/clip-1.mp4',
-          expiresAt: '2099-01-01T00:00:00.000Z',
-        },
-      ],
+      json: async () => ({
+        totalCount: 1,
+        clips: [
+          {
+            name: 'clip-1.mp4',
+            recordedAt: '2026-11-14T20:00:00.000Z',
+            playbackUrl: 'https://cdn.example.com/clip-1.mp4',
+            expiresAt: '2099-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
     }) as unknown as typeof fetch;
   });
 
@@ -56,5 +59,6 @@ describe('Porch page', () => {
         )
       ).toBeTruthy();
     });
+    expect(screen.getByText('1 visit')).toBeTruthy();
   });
 });

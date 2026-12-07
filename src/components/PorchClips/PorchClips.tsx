@@ -19,6 +19,11 @@ export type PorchClip = {
   expiresAt: string;
 };
 
+export type PorchClipsPayload = {
+  clips: PorchClip[];
+  totalCount: number;
+};
+
 /** How often to re-fetch while the tab is visible and the last poll succeeded. */
 const POLL_INTERVAL_MS = 45_000;
 
@@ -52,14 +57,41 @@ const isPorchClip = (value: unknown): value is PorchClip => {
   );
 };
 
-/** Reject anything that is not a list of playable clips. */
-const parsePorchClips = (value: unknown): PorchClip[] | null => {
-  if (!Array.isArray(value) || !value.every(isPorchClip)) {
-    return null;
-  }
-  return [...value].sort(
+const sortClipsNewestFirst = (clips: PorchClip[]): PorchClip[] =>
+  [...clips].sort(
     (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt)
   );
+
+/**
+ * Prefer `{ clips, totalCount }`. Still accept a bare clip array so an older
+ * API deploy keeps the page working (count falls back to list length).
+ */
+const parsePorchClipsPayload = (value: unknown): PorchClipsPayload | null => {
+  if (Array.isArray(value)) {
+    if (!value.every(isPorchClip)) {
+      return null;
+    }
+    const clips = sortClipsNewestFirst(value);
+    return { clips, totalCount: clips.length };
+  }
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const body = value as Record<string, unknown>;
+  if (!Array.isArray(body.clips) || !body.clips.every(isPorchClip)) {
+    return null;
+  }
+  if (
+    typeof body.totalCount !== 'number' ||
+    !Number.isInteger(body.totalCount) ||
+    body.totalCount < 0
+  ) {
+    return null;
+  }
+  return {
+    clips: sortClipsNewestFirst(body.clips),
+    totalCount: body.totalCount,
+  };
 };
 
 const sameClipIdentity = (a: PorchClip, b: PorchClip): boolean =>
@@ -101,6 +133,7 @@ const mergeClipsForPlayback = (
 
 const PorchClips: React.FC = () => {
   const [clips, setClips] = useState<PorchClip[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   /** Background poll failed while an older list is still on screen. */
@@ -122,6 +155,7 @@ const PorchClips: React.FC = () => {
       }
       setError(MISSING_API_MESSAGE);
       setClips([]);
+      setTotalCount(0);
       setRefreshWarning(null);
       setLoading(false);
       return;
@@ -154,7 +188,7 @@ const PorchClips: React.FC = () => {
       if (!response.ok) {
         throw new Error('Could not load visits');
       }
-      const next = parsePorchClips(await response.json());
+      const next = parsePorchClipsPayload(await response.json());
       if (generation !== generationRef.current) {
         return;
       }
@@ -165,12 +199,13 @@ const PorchClips: React.FC = () => {
         silent
           ? mergeClipsForPlayback(
               previous,
-              next,
+              next.clips,
               Date.now(),
               failedPlaybackUrlsRef.current
             )
-          : next
+          : next.clips
       );
+      setTotalCount(next.totalCount);
       loadedOnceRef.current = true;
       setError(null);
       setRefreshWarning(null);
@@ -196,6 +231,7 @@ const PorchClips: React.FC = () => {
 
       if (!silent || !loadedOnceRef.current) {
         setClips([]);
+        setTotalCount(0);
         setError("Can't load visits right now.");
         setRefreshWarning(null);
       } else {
@@ -286,8 +322,14 @@ const PorchClips: React.FC = () => {
     };
   }, [loadClips]);
 
-  const clipCountLabel =
-    clips.length === 1 ? '1 visit' : `${clips.length} visits`;
+  const clipCountLabel = totalCount === 1 ? '1 visit' : `${totalCount} visits`;
+  const statusMessage = loading
+    ? 'Loading…'
+    : error
+      ? error
+      : totalCount === 0
+        ? 'No visits yet.'
+        : clipCountLabel;
   const hasCards = loading || (!error && clips.length > 0);
 
   return (
@@ -304,13 +346,7 @@ const PorchClips: React.FC = () => {
         </div>
 
         <p className={statusLineClassName} aria-live="polite">
-          {loading
-            ? 'Loading…'
-            : error
-              ? error
-              : clips.length === 0
-                ? 'No visits yet.'
-                : clipCountLabel}
+          {statusMessage}
           {!loading && !error && refreshWarning ? ` ${refreshWarning}` : ''}
         </p>
 

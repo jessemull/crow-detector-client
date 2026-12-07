@@ -31,19 +31,21 @@ const recordedLabel = new Date('2026-11-14T20:00:00.000Z').toLocaleString(
 describe('PorchClips', () => {
   const fetchMock = jest.fn();
   const recordedAt = '2026-11-14T20:00:00.000Z';
+  const defaultClip = {
+    name: 'clip-1.mp4',
+    recordedAt,
+    playbackUrl: 'https://cdn.example.com/clip-1.mp4?sig=1',
+    expiresAt: '2026-11-14T20:05:00.000Z',
+  };
 
   beforeEach(() => {
     process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api-dev.example.com';
     fetchMock.mockResolvedValue({
       ok: true,
-      json: async () => [
-        {
-          name: 'clip-1.mp4',
-          recordedAt,
-          playbackUrl: 'https://cdn.example.com/clip-1.mp4?sig=1',
-          expiresAt: '2026-11-14T20:05:00.000Z',
-        },
-      ],
+      json: async () => ({
+        totalCount: 1,
+        clips: [defaultClip],
+      }),
     });
     global.fetch = fetchMock as unknown as typeof fetch;
   });
@@ -81,6 +83,55 @@ describe('PorchClips', () => {
       screen.getByLabelText(`Shelter visit recorded ${recordedLabel}`)
     ).toBeTruthy();
     expect(screen.getByRole('article').className).toContain('bg-white');
+  });
+
+  it('shows the lifetime total when the API returns totalCount', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        totalCount: 87,
+        clips: [defaultClip],
+      }),
+    });
+
+    render(<PorchClips />);
+
+    await waitFor(() => {
+      expect(screen.getByText('87 visits')).toBeTruthy();
+    });
+    expect(
+      screen.getByRole('heading', { level: 2, name: recordedLabel })
+    ).toBeTruthy();
+  });
+
+  it('shows the lifetime total when the gallery is empty but totalCount is positive', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        totalCount: 54,
+        clips: [],
+      }),
+    });
+
+    render(<PorchClips />);
+
+    await waitFor(() => {
+      expect(screen.getByText('54 visits')).toBeTruthy();
+    });
+    expect(screen.queryByText('No visits yet.')).toBeNull();
+  });
+
+  it('still accepts a bare clip array from an older API', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => [defaultClip],
+    });
+
+    render(<PorchClips />);
+
+    await waitFor(() => {
+      expect(screen.getByText('1 visit')).toBeTruthy();
+    });
   });
 
   it('shows visit-sized skeleton cards while loading', async () => {
@@ -254,14 +305,17 @@ describe('PorchClips', () => {
     fetchMock
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => [
-          {
-            name: 'clip-1.mp4',
-            recordedAt,
-            playbackUrl: 'https://cdn.example.com/clip-1.mp4',
-            expiresAt: '2099-01-01T00:00:00.000Z',
-          },
-        ],
+        json: async () => ({
+          totalCount: 12,
+          clips: [
+            {
+              name: 'clip-1.mp4',
+              recordedAt,
+              playbackUrl: 'https://cdn.example.com/clip-1.mp4',
+              expiresAt: '2099-01-01T00:00:00.000Z',
+            },
+          ],
+        }),
       })
       .mockRejectedValueOnce(new Error('network down'));
 
@@ -273,6 +327,7 @@ describe('PorchClips', () => {
 
     await waitFor(() => {
       expect(screen.getByText(recordedLabel)).toBeTruthy();
+      expect(screen.getByText(/12 visits/)).toBeTruthy();
     });
 
     await act(async () => {
@@ -288,6 +343,7 @@ describe('PorchClips', () => {
     });
     expect(Sentry.captureException).toHaveBeenCalled();
     expect(screen.getByText(recordedLabel)).toBeTruthy();
+    expect(screen.getByText(/12 visits/)).toBeTruthy();
   });
 
   it('does not preload video bytes until playback is requested', async () => {
@@ -317,6 +373,27 @@ describe('PorchClips', () => {
     });
     expect(screen.queryByText('No visits yet.')).toBeNull();
   });
+
+  it.each([
+    { clips: [defaultClip] },
+    { clips: [defaultClip], totalCount: -1 },
+    { clips: [defaultClip], totalCount: 1.5 },
+    { clips: [defaultClip], totalCount: '1' },
+  ])(
+    'rejects an object payload with invalid totalCount (%j)',
+    async (payload) => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => payload,
+      });
+
+      render(<PorchClips />);
+
+      await waitFor(() => {
+        expect(screen.getByText("Can't load visits right now.")).toBeTruthy();
+      });
+    }
+  );
 
   it('aborts an in-flight porch request on unmount', async () => {
     jest.useFakeTimers();

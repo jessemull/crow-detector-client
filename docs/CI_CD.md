@@ -43,6 +43,20 @@ Node **26** (`.nvmrc`, `engines.node`, `actions/setup-node`).
 
 ---
 
+## GitHub Actions OIDC
+
+Template: [`cloudformation/github-actions-oidc.yaml`](../cloudformation/github-actions-oidc.yaml). CloudFormation changes need human review (`docs/GOVERNANCE.md`).
+
+| Piece    | Notes                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider | `CreateOidcProvider` defaults to `false`. Never flip a provider-owning stack to `false` — CloudFormation would drop the resource from the stack. Prefer `DeletionPolicy: Retain`.                                                                             |
+| Roles    | Separate Dev and Prod roles. Dev trusts `main` + GitHub environment `test`; Prod trusts environment `production` only.                                                                                                                                        |
+| Scope    | Each role is limited to that environment’s S3 buckets (`crow-detector-client-{dev\|prod}`, backup, logs) and a single CloudFront distribution ARN (pass `DevCloudFrontDistributionId` / `ProdCloudFrontDistributionId` from the S3/CloudFront stack outputs). |
+| Secrets  | After deploy/update: `AWS_ROLE_TO_ASSUME_DEV` ← `RoleArnDev`, `AWS_ROLE_TO_ASSUME_PROD` ← `RoleArnProd`. Do not point both secrets at the same role.                                                                                                          |
+| Rollout  | Updating a live stack that still has the old shared role + `distribution/*` needs the distribution ID parameters and a secret update for Prod before the next production deploy.                                                                              |
+
+---
+
 ## Local parity
 
 Husky runs `./scripts/preflight.sh` (Husky install check, prettier, lint, typecheck, test, and build) on **every `git push`** via `.husky/pre-push`. Agents should run:
