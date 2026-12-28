@@ -3,6 +3,8 @@
 import * as Sentry from '@sentry/nextjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import FeedButton from '@components/FeedButton/FeedButton';
+import SystemStatus from '@components/SystemStatus/SystemStatus';
+import { SCENARIOS } from '@components/SystemStatus/mockStatus';
 import {
   ClipCardSkeleton,
   LazyClipVideo,
@@ -300,6 +302,8 @@ const FeederClips: React.FC = () => {
   const failedPlaybackUrlsRef = useRef(new Set<string>());
   const loadedOnceRef = useRef(false);
 
+  const [demo, setDemo] = useState(0);
+  const isMock = process.env.NODE_ENV === 'development';
   const loadFeeds = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
     const apiBaseUrl = getApiBaseUrl();
@@ -495,6 +499,44 @@ const FeederClips: React.FC = () => {
     failedPlaybackUrlsRef.current.add(url);
   };
 
+  const steps = (
+    <ol className="mx-auto w-fit max-w-xl list-none space-y-4 text-left font-urbanist md:text-base">
+      {(
+        [
+          {
+            title: 'Trigger the Feeder',
+            body: 'Press the button to dispense food.',
+          },
+          {
+            title: 'Detect Wildlife',
+            body: 'Motion triggers video, image recognition identifies critters.',
+          },
+          {
+            title: 'Watch the Visitors',
+            body: 'Recorded critter videos appear below.',
+          },
+        ] as const
+      ).map((step, index) => (
+        <li key={step.title} className="flex items-start gap-3">
+          <span
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cc-ink font-urbanist text-xs font-semibold text-white md:h-7 md:w-7 md:text-sm"
+            aria-hidden="true"
+          >
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[17px] font-semibold tracking-[-0.28px] text-cc-ink md:text-lg">
+              {step.title}
+            </p>
+            <p className="mt-0.5 text-sm font-medium leading-relaxed tracking-[-0.28px] text-cc-ink/70 md:text-base">
+              {step.body}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <section className="min-h-screen bg-cc-canvas">
       <div className="mx-auto max-w-3xl px-6 pb-16 pt-28 md:px-10 md:pb-24 md:pt-32">
@@ -504,52 +546,33 @@ const FeederClips: React.FC = () => {
           <h1 className="mb-4 font-urbanist text-4xl font-medium leading-tight tracking-[-0.04em] text-cc-ink md:text-5xl md:leading-[1.05] lg:text-[56px] lg:tracking-[-1.12px]">
             Feeder Cam
           </h1>
-          <p className="mx-auto mb-8 max-w-xl font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
+          <p
+            className={`mx-auto max-w-xl font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg ${isMock ? 'mb-5' : 'mb-8'}`}
+          >
             Press Feed to drop food, watch the clip, then see who showed up
-            afterward. The gallery updates on its own.
+            afterward. The gallery updates on its own. The feeder only goes out
+            in fair Oregon weather, so Pacific Northwest rain keeps it in.
           </p>
-          <div className="mb-8 flex justify-center md:mb-10">
+          <div className="mx-auto w-fit max-w-xl">
+            {isMock ? (
+              <SystemStatus
+                view="feeder"
+                index={demo}
+                onIndexChange={setDemo}
+              />
+            ) : null}
+            {steps}
+          </div>
+          <div className="mt-8 flex justify-center md:mt-10">
             <FeedButton
+              unavailable={
+                isMock ? SCENARIOS.feeder[demo].unavailable : undefined
+              }
               onFeedReady={() => {
                 void loadFeeds({ silent: true });
               }}
             />
           </div>
-          <ol className="mx-auto w-fit max-w-xl list-none space-y-4 text-left font-urbanist md:text-base">
-            {(
-              [
-                {
-                  title: 'Trigger the Feeder',
-                  body: 'Press the button to dispense food.',
-                },
-                {
-                  title: 'Detect Wildlife',
-                  body: 'Motion triggers video, image recognition identifies critters.',
-                },
-                {
-                  title: 'Watch the Visitors',
-                  body: 'Recorded critter videos appear below.',
-                },
-              ] as const
-            ).map((step, index) => (
-              <li key={step.title} className="flex items-start gap-3">
-                <span
-                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cc-ink font-urbanist text-xs font-semibold text-white md:h-7 md:w-7 md:text-sm"
-                  aria-hidden="true"
-                >
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-semibold tracking-[-0.28px] text-cc-ink">
-                    {step.title}
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium leading-relaxed tracking-[-0.28px] text-cc-ink/70 md:text-base">
-                    {step.body}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
           {statusLabel ? (
             <p
               className={`mx-auto mt-8 max-w-xl text-center font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg ${statusAboveGallery ? 'mb-0' : 'mb-6'}`}

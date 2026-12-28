@@ -207,6 +207,29 @@ body {
     inset 0 -2px 3px rgba(0, 0, 0, 0.08);
 }
 
+/* Off, not busy: flat grey, so it cannot be read as pressable. */
+.feed-plunger.feed-plunger--unavailable:disabled {
+  --feed-c: #b8b8b8;
+  --feed-hi: #c4c4c4;
+  --feed-lo: #adadad;
+  --feed-wall: #8f8f8f;
+  --feed-groove: #7d7d7d;
+  --feed-ring-hi: #d4d4d4;
+  --feed-ring: #c9c9c9;
+  --feed-ring-lo: #c0c0c0;
+  cursor: not-allowed;
+  filter: none;
+  box-shadow: none;
+}
+
+.feed-plunger--unavailable .feed-plunger__dome::before {
+  display: none;
+}
+
+.feed-plunger--unavailable .feed-plunger__label {
+  color: #4a4a4a;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .feed-plunger__dome {
     transition:

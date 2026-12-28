@@ -178,6 +178,8 @@ export const formatCountdown = (
 };
 
 type FeedButtonProps = {
+  /** Switches the button off and says why. */
+  unavailable?: { label: string; message: string };
   /** Called after a dispense reaches ready so the gallery can refresh. */
   onFeedReady?: () => void;
 };
@@ -186,7 +188,10 @@ type FeedButtonProps = {
  * Asks the API for a dispense. The feeder host records a short clip.
  * Lives on Feeder Cam; the home hero only links here.
  */
-const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
+const FeedButton: React.FC<FeedButtonProps> = ({
+  onFeedReady,
+  unavailable,
+}) => {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cooldownEndsAt, setCooldownEndsAt] = useState<string | null>(null);
@@ -281,11 +286,13 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
   const coolingDown = countdown !== null;
   const apiConfigured = Boolean(getApiBaseUrl());
   const disabled =
+    Boolean(unavailable) ||
     !dispenseEnabled ||
     busy ||
     coolingDown ||
     (apiConfigured && (!statusLoaded || !statusOk));
-  const statusMessage = !dispenseEnabled ? OFFLINE_MESSAGE : message;
+  const statusMessage =
+    unavailable?.message ?? (!dispenseEnabled ? OFFLINE_MESSAGE : message);
 
   const onClick = async () => {
     if (!dispenseEnabled) {
@@ -390,11 +397,13 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
     }
   };
 
-  const label = busy
-    ? 'Feeding…'
-    : coolingDown && countdown
-      ? `Feed Again in ${countdown}`
-      : 'Feed the Critters';
+  const label = unavailable
+    ? unavailable.label
+    : busy
+      ? 'Feeding…'
+      : coolingDown && countdown
+        ? `Feed Again in ${countdown}`
+        : 'Feed the Critters';
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
@@ -404,7 +413,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
           void onClick();
         }}
         disabled={disabled}
-        className="feed-plunger"
+        className={`feed-plunger ${unavailable ? 'feed-plunger--unavailable' : ''}`}
         aria-label={label}
         aria-busy={busy}
         aria-disabled={disabled}
