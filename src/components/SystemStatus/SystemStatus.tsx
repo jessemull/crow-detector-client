@@ -1,15 +1,11 @@
 'use client';
 
-import { CloudRain, CloudSun, type LucideIcon, Sun } from 'lucide-react';
+import { Cloud, CloudRain, CloudSun, type LucideIcon, Sun } from 'lucide-react';
 import React, { useId, useState } from 'react';
 
-import {
-  FORECASTS,
-  type Light,
-  SCENARIOS,
-  type View,
-  type Weather,
-} from './mockStatus';
+import type { WeatherRating } from '@hooks/useSystemStatus';
+
+import { type Light, type StatusView } from './statusView';
 
 const MARKS: Record<Light, string> = {
   ok: 'rounded-full bg-emerald-500',
@@ -17,7 +13,7 @@ const MARKS: Record<Light, string> = {
   off: 'rounded-full border-2 border-cc-ink/30',
 };
 
-const WEATHER: Record<Weather, LucideIcon> = {
+const WEATHER: Record<WeatherRating, LucideIcon> = {
   Good: Sun,
   Fair: CloudSun,
   Poor: CloudRain,
@@ -30,32 +26,49 @@ const Mark = ({ light }: { light: Light }) => (
   />
 );
 
+/** Holds the row with plain wording until the first answer arrives. */
+const StatusPlaceholder = ({ withMiddle }: { withMiddle: boolean }) => (
+  <div
+    data-testid="status-placeholder"
+    className={`mb-8 items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
+      withMiddle ? 'grid grid-cols-3' : 'flex justify-between'
+    }`}
+  >
+    <p className="flex items-center gap-2 justify-self-start">
+      <Mark light="off" />
+      Checking…
+    </p>
+    {withMiddle ? <p className="text-center">Loading visits…</p> : null}
+    <p className="flex items-center gap-2 justify-self-end">
+      <Cloud aria-hidden="true" className="h-4 w-4" />
+      Weather…
+    </p>
+  </div>
+);
+
 type SystemStatusProps = {
-  view: View;
-  index: number;
-  onIndexChange: (index: number) => void;
+  status: StatusView;
   /** Text for the middle of the row. */
   middle?: React.ReactNode;
 };
 
-const SystemStatus = ({
-  view,
-  index,
-  onIndexChange,
-  middle,
-}: SystemStatusProps) => {
+const SystemStatus = ({ status, middle }: SystemStatusProps) => {
   const [open, setOpen] = useState(false);
   const tooltipId = useId();
   const [weatherOpen, setWeatherOpen] = useState(false);
   const forecastId = useId();
-  const scenario = SCENARIOS[view][index];
-  const WeatherIcon = scenario.weather ? WEATHER[scenario.weather] : null;
+  const { weather } = status;
+  const WeatherIcon = weather ? WEATHER[weather.rating] : null;
+
+  if (status.pending) {
+    return <StatusPlaceholder withMiddle={Boolean(middle)} />;
+  }
 
   return (
     <div
       className={`items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
-        middle ? 'mb-6 grid grid-cols-3' : 'mb-6 flex justify-between'
-      }`}
+        middle ? 'grid grid-cols-3' : 'flex justify-between'
+      } content-fade-in mb-8`}
     >
       <div
         className="relative justify-self-start"
@@ -76,8 +89,8 @@ const SystemStatus = ({
           }}
           className="flex cursor-default items-center gap-2"
         >
-          <Mark light={scenario.light} />
-          {scenario.summary}
+          <Mark light={status.light} />
+          {status.summary}
         </button>
 
         {/* Top padding, not margin, so the pointer can move onto the tooltip. */}
@@ -88,7 +101,7 @@ const SystemStatus = ({
           className="absolute left-0 top-full z-20 w-64 pt-2"
         >
           <ul className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
-            {scenario.rows.map((item) => (
+            {status.rows.map((item) => (
               <li key={item.name} className="py-1">
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2">
@@ -111,7 +124,7 @@ const SystemStatus = ({
         </p>
       ) : null}
 
-      {scenario.weather && WeatherIcon ? (
+      {weather && WeatherIcon ? (
         <div
           className="relative justify-self-end"
           onMouseEnter={() => setWeatherOpen(true)}
@@ -131,7 +144,7 @@ const SystemStatus = ({
             className="flex cursor-default items-center gap-2"
           >
             <WeatherIcon aria-hidden="true" className="h-4 w-4" />
-            Weather: {scenario.weather}
+            Weather: {weather.rating}
           </button>
 
           <div
@@ -141,27 +154,11 @@ const SystemStatus = ({
             className="absolute right-0 top-full z-20 w-64 pt-2"
           >
             <p className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
-              {FORECASTS[scenario.weather]}
+              {weather.summary}
             </p>
           </div>
         </div>
       ) : null}
-
-      {/* Mock control only, kept out of the page flow so it does not affect layout. */}
-      <label className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-cc-ink px-3 py-1.5 text-xs text-white">
-        Preview
-        <select
-          className="rounded bg-cc-ink text-white"
-          value={index}
-          onChange={(event) => onIndexChange(Number(event.target.value))}
-        >
-          {SCENARIOS[view].map((option, position) => (
-            <option key={option.label} value={position}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
     </div>
   );
 };

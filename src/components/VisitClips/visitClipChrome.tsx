@@ -116,9 +116,9 @@ export const LazyClipVideo: React.FC<LazyClipVideoProps> = ({
 /** Same footprint as a loaded visit card so the list does not jump. */
 export const ClipCardSkeleton: React.FC = () => (
   <article className={clipCardClassName} aria-hidden="true">
-    <div className="aspect-video w-full animate-pulse bg-black/[0.06] motion-reduce:animate-none" />
+    <div className="aspect-video w-full animate-pulse bg-black/[0.10] motion-reduce:animate-none" />
     <div className={clipCardMetaClassName}>
-      <div className="h-5 w-44 animate-pulse rounded-md bg-black/[0.06] motion-reduce:animate-none md:h-6 md:w-52" />
+      <div className="h-5 w-44 animate-pulse rounded-md bg-black/[0.10] motion-reduce:animate-none md:h-6 md:w-52" />
     </div>
   </article>
 );

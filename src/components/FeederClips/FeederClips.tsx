@@ -4,7 +4,8 @@ import * as Sentry from '@sentry/nextjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import FeedButton from '@components/FeedButton/FeedButton';
 import SystemStatus from '@components/SystemStatus/SystemStatus';
-import { SCENARIOS } from '@components/SystemStatus/mockStatus';
+import { feederView } from '@components/SystemStatus/statusView';
+import { useSystemStatus } from '@hooks/useSystemStatus';
 import {
   ClipCardSkeleton,
   LazyClipVideo,
@@ -302,8 +303,7 @@ const FeederClips: React.FC = () => {
   const failedPlaybackUrlsRef = useRef(new Set<string>());
   const loadedOnceRef = useRef(false);
 
-  const [demo, setDemo] = useState(0);
-  const isMock = process.env.NODE_ENV === 'development';
+  const status = feederView(useSystemStatus());
   const loadFeeds = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
     const apiBaseUrl = getApiBaseUrl();
@@ -546,28 +546,19 @@ const FeederClips: React.FC = () => {
           <h1 className="mb-4 font-urbanist text-4xl font-medium leading-tight tracking-[-0.04em] text-cc-ink md:text-5xl md:leading-[1.05] lg:text-[56px] lg:tracking-[-1.12px]">
             Feeder Cam
           </h1>
-          <p
-            className={`mx-auto max-w-xl font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg ${isMock ? 'mb-5' : 'mb-8'}`}
-          >
+          <p className="mx-auto mb-7 max-w-xl font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
             Press Feed to drop food, watch the clip, then see who showed up
             afterward. The gallery updates on its own. The feeder only goes out
             in fair Oregon weather, so Pacific Northwest rain keeps it in.
           </p>
           <div className="mx-auto w-fit max-w-xl">
-            {isMock ? (
-              <SystemStatus
-                view="feeder"
-                index={demo}
-                onIndexChange={setDemo}
-              />
-            ) : null}
+            <SystemStatus status={status} />
             {steps}
           </div>
           <div className="mt-8 flex justify-center md:mt-10">
             <FeedButton
-              unavailable={
-                isMock ? SCENARIOS.feeder[demo].unavailable : undefined
-              }
+              pending={status.pending}
+              unavailable={status.unavailable}
               onFeedReady={() => {
                 void loadFeeds({ silent: true });
               }}

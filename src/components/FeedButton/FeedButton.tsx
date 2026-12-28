@@ -180,6 +180,8 @@ export const formatCountdown = (
 type FeedButtonProps = {
   /** Switches the button off and says why. */
   unavailable?: { label: string; message: string };
+  /** Shows the grey placeholder while the caller is still loading. */
+  pending?: boolean;
   /** Called after a dispense reaches ready so the gallery can refresh. */
   onFeedReady?: () => void;
 };
@@ -191,6 +193,7 @@ type FeedButtonProps = {
 const FeedButton: React.FC<FeedButtonProps> = ({
   onFeedReady,
   unavailable,
+  pending,
 }) => {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -397,13 +400,18 @@ const FeedButton: React.FC<FeedButtonProps> = ({
     }
   };
 
-  const label = unavailable
-    ? unavailable.label
-    : busy
-      ? 'Feeding…'
-      : coolingDown && countdown
-        ? `Feed Again in ${countdown}`
-        : 'Feed the Critters';
+  // Grey until both answers arrive, so the button is never red and then not.
+  const checking = pending || (apiConfigured && !statusLoaded);
+
+  const label = checking
+    ? 'Checking…'
+    : unavailable
+      ? unavailable.label
+      : busy
+        ? 'Feeding…'
+        : coolingDown && countdown
+          ? `Feed Again in ${countdown}`
+          : 'Feed the Critters';
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
@@ -412,11 +420,11 @@ const FeedButton: React.FC<FeedButtonProps> = ({
         onClick={() => {
           void onClick();
         }}
-        disabled={disabled}
-        className={`feed-plunger ${unavailable ? 'feed-plunger--unavailable' : ''}`}
+        disabled={disabled || checking}
+        className={`feed-plunger ${unavailable || checking ? 'feed-plunger--unavailable' : ''}`}
         aria-label={label}
         aria-busy={busy}
-        aria-disabled={disabled}
+        aria-disabled={disabled || checking}
       >
         <span className="feed-plunger__dome" aria-hidden="true">
           <span className="feed-plunger__label">
@@ -432,14 +440,17 @@ const FeedButton: React.FC<FeedButtonProps> = ({
           </span>
         </span>
       </button>
-      {statusMessage ? (
-        <p
-          className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink"
-          role="status"
-        >
-          {statusMessage}
-        </p>
-      ) : null}
+      {/* Always holds a line, so a late message does not push the page down. */}
+      <div className="min-h-6">
+        {statusMessage && !checking ? (
+          <p
+            className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink"
+            role="status"
+          >
+            {statusMessage}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 };

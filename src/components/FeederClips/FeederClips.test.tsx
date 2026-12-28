@@ -33,6 +33,10 @@ const feedsCallCount = (fetchMock: jest.Mock) =>
     String(call[0]).endsWith('/feeder/feeds')
   ).length;
 
+jest.mock('@hooks/useSystemStatus', () => ({
+  useSystemStatus: () => ({ kind: 'loading' }),
+}));
+
 describe('FeederClips', () => {
   const fetchMock = jest.fn();
   const fedAt = '2026-11-22T20:00:00.000Z';

@@ -254,3 +254,16 @@ body {
     box-shadow: none;
   }
 }
+
+/* Content that replaces a loading skeleton. */
+@media (prefers-reduced-motion: no-preference) {
+  .content-fade-in {
+    animation: content-fade-in 200ms ease-out;
+  }
+}
+
+@keyframes content-fade-in {
+  from {
+    opacity: 0;
+  }
+}
