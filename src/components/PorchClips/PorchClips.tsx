@@ -370,7 +370,7 @@ const PorchClips: React.FC = () => {
 
         {/* The count is a lifetime total, so it can outlast every video. */}
         {!loading && !error && clips.length === 0 && totalCount > 0 ? (
-          <p className="mx-auto -mt-[6px] max-w-xl text-center sm:-mt-[5px] lg:mt-8 font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
+          <p className="mx-auto mt-7 max-w-xl text-center lg:mt-8 font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
             No recent videos. Clips are kept for 30 days.
           </p>
         ) : null}
