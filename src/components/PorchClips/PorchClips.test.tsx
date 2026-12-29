@@ -1047,4 +1047,17 @@ describe('PorchClips', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('says why a counted shelter has no videos', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ totalCount: 25, clips: [] }),
+    });
+
+    render(<PorchClips />);
+
+    expect(
+      await screen.findByText('No recent videos. Clips are kept for 30 days.')
+    ).toBeTruthy();
+  });
 });

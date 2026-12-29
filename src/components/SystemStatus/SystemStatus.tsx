@@ -88,7 +88,7 @@ type SystemStatusProps = {
 const SystemStatus = ({ status, middle }: SystemStatusProps) => {
   const [openTip, setOpenTip] = useState<Tip | null>(null);
   const { pending, weather } = status;
-  const WeatherIcon = weather ? WEATHER[weather.rating] : null;
+  const WeatherIcon = weather ? WEATHER[weather.rating] : Cloud;
 
   // On the document, so Escape also closes a tooltip opened by hovering.
   useEffect(() => {
@@ -165,22 +165,22 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
           <Cloud aria-hidden="true" className="h-4 w-4" />
           Weather…
         </p>
-      ) : weather && WeatherIcon ? (
+      ) : (
         <Disclosure
           align="right"
           {...tipProps('weather')}
           label={
             <>
-              <WeatherIcon aria-hidden="true" className="h-4 w-4" />
-              Weather: {weather.rating}
+              <WeatherIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              Weather: {weather?.rating ?? 'Unknown'}
             </>
           }
         >
           <p className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
-            {weather.summary}
+            {weather?.summary ?? 'The forecast is unavailable right now.'}
           </p>
         </Disclosure>
-      ) : null}
+      )}
     </div>
   );
 };

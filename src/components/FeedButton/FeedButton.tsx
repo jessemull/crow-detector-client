@@ -28,6 +28,30 @@ const UNAVAILABLE = {
   message: 'Feeding is unavailable right now.',
 };
 
+/** There is always a line under the button, so it never looks stuck. */
+const CHECKING_MESSAGE = 'Checking the feeder…';
+const COOLDOWN_MESSAGE = 'The feeder was just used.';
+const READY_MESSAGE = 'The feeder is ready.';
+
+/** The proof clip is 12 seconds, so after this long the host is sending it. */
+const SAVING_AFTER_MS = 14_000;
+
+/** What the button and the line under it say while a feed is under way. */
+const STAGES = {
+  feeding: {
+    label: 'Feeding…',
+    message: 'Dropping the food. This can take a minute.',
+  },
+  recording: {
+    label: 'Recording…',
+    message: 'The camera is filming the drop.',
+  },
+  saving: {
+    label: 'Saving clip…',
+    message: 'Almost done. The clip is on its way.',
+  },
+};
+
 type FeederStatus = {
   canFeed: boolean;
   cooldownEndsAt: string | null;
@@ -219,6 +243,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({
 }) => {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<keyof typeof STAGES>('feeding');
   const [cooldownEndsAt, setCooldownEndsAt] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [statusLoaded, setStatusLoaded] = useState(false);
@@ -333,9 +358,6 @@ const FeedButton: React.FC<FeedButtonProps> = ({
     busy ||
     coolingDown ||
     (apiConfigured && (!statusLoaded || !statusOk));
-  // A feed in progress is not interrupted by why the next one cannot start.
-  const statusMessage = message || (busy ? null : off?.message);
-
   useEffect(() => {
     if (ready !== null) {
       onReadyChange?.(ready);
@@ -381,6 +403,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({
     const controller = new AbortController();
     dispenseAbortRef.current = controller;
     setBusy(true);
+    setStage('feeding');
     setMessage(null);
     try {
       const created = await fetchJsonWithTimeout(
@@ -428,6 +451,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({
         setNowMs(Date.now());
       }
       const deadline = Date.now() + 60_000;
+      let recordingSince: number | null = null;
       while (Date.now() < deadline) {
         await sleep(2000, controller.signal);
         const statusResponse = await fetchJsonWithTimeout(
@@ -442,6 +466,14 @@ const FeedButton: React.FC<FeedButtonProps> = ({
         const status = parseDispenseStatus(statusResponse.body);
         if (!status) {
           continue;
+        }
+        if (status.status === 'recording') {
+          recordingSince ??= Date.now();
+          setStage(
+            Date.now() - recordingSince >= SAVING_AFTER_MS
+              ? 'saving'
+              : 'recording'
+          );
         }
         if (status.status === 'ready') {
           setMessage('Food dropped. The clip is in the feed below.');
@@ -481,13 +513,20 @@ const FeedButton: React.FC<FeedButtonProps> = ({
   const label = checking
     ? 'Checking…'
     : busy
-      ? 'Feeding…'
+      ? STAGES[stage].label
       : off
         ? off.label
         : coolingDown && countdown
           ? `Feed Again in ${countdown}`
           : 'Feed the Critters';
   const greyed = !busy && (checking || isOff);
+  // A feed in progress is not interrupted by why the next one cannot start.
+  const statusMessage = checking
+    ? CHECKING_MESSAGE
+    : message ||
+      (busy
+        ? STAGES[stage].message
+        : off?.message || (coolingDown ? COOLDOWN_MESSAGE : READY_MESSAGE));
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
@@ -519,11 +558,9 @@ const FeedButton: React.FC<FeedButtonProps> = ({
       {/* Always present, so a late message is announced and does not push the
           page down. Phones can wrap it to two lines. */}
       <div className="min-h-12 sm:min-h-6" role="status">
-        {statusMessage && !checking ? (
-          <p className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink">
-            {statusMessage}
-          </p>
-        ) : null}
+        <p className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink">
+          {statusMessage}
+        </p>
       </div>
     </div>
   );

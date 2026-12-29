@@ -269,7 +269,9 @@ describe('FeederClips', () => {
 
     render(<FeederClips />);
 
-    expect(await screen.findByText('No feeds yet.')).toBeTruthy();
+    expect(
+      await screen.findByText('No recent feeds. Clips are kept for 30 days.')
+    ).toBeTruthy();
   });
 
   it('rejects feeds whose playback URL is not an allowed https host', async () => {
@@ -469,7 +471,9 @@ describe('FeederClips', () => {
     await waitFor(() => {
       expect(screen.getByText("Can't load visits right now.")).toBeTruthy();
     });
-    expect(screen.queryByText('No feeds yet.')).toBeNull();
+    expect(
+      screen.queryByText('No recent feeds. Clips are kept for 30 days.')
+    ).toBeNull();
   });
 
   it('aborts an in-flight feeder request on unmount', async () => {

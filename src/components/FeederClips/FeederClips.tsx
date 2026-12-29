@@ -489,7 +489,7 @@ const FeederClips: React.FC = () => {
     : error
       ? error
       : !hasContent
-        ? 'No feeds yet.'
+        ? 'No recent feeds. Clips are kept for 30 days.'
         : refreshWarning
           ? refreshWarning
           : null;

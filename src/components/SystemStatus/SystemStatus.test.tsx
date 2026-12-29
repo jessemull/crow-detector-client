@@ -62,6 +62,17 @@ describe('SystemStatus', () => {
     expect(screen.getByText(/80% chance/)).toBeVisible();
   });
 
+  it('holds the weather place when there is no forecast', () => {
+    render(<SystemStatus status={feederView({ kind: 'unavailable' })} />);
+    const button = screen.getByRole('button', { name: 'Weather: Unknown' });
+
+    fireEvent.focus(button);
+
+    expect(
+      screen.getByText('The forecast is unavailable right now.')
+    ).toBeVisible();
+  });
+
   it('keeps the same live region when the answer arrives', () => {
     const { rerender } = render(
       <SystemStatus
