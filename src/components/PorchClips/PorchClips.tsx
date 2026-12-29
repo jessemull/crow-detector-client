@@ -338,7 +338,9 @@ const PorchClips: React.FC = () => {
   return (
     <section className="min-h-screen bg-cc-canvas">
       <div className="mx-auto max-w-3xl px-6 pb-16 pt-28 md:px-10 md:pb-24 md:pt-32">
-        <div className={`text-center ${hasCards ? 'mb-7 md:mb-8' : 'mb-4'}`}>
+        <div
+          className={`text-center ${hasCards ? 'mb-[11px] sm:mb-2 lg:mb-8' : 'mb-[11px] lg:mb-4'}`}
+        >
           <h1 className="mb-4 font-urbanist text-4xl font-medium leading-tight tracking-[-0.04em] text-cc-ink md:text-5xl md:leading-[1.05] lg:text-[56px] lg:tracking-[-1.12px]">
             Shelter Cam
           </h1>
@@ -368,7 +370,7 @@ const PorchClips: React.FC = () => {
 
         {/* The count is a lifetime total, so it can outlast every video. */}
         {!loading && !error && clips.length === 0 && totalCount > 0 ? (
-          <p className="mx-auto mt-8 max-w-xl text-center font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
+          <p className="mx-auto mt-7 max-w-xl text-center lg:mt-8 font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg">
             No recent videos. Clips are kept for 30 days.
           </p>
         ) : null}
