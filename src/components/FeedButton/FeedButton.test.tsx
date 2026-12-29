@@ -94,6 +94,99 @@ describe('FeedButton', () => {
     expect(screen.getByRole('button')).toHaveClass('feed-plunger--unavailable');
   });
 
+  it('always has a line under the button', async () => {
+    render(<FeedButton />);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking the feeder…'
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'The feeder is ready.'
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: feedName }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Dropping the food. This can take a minute.'
+    );
+  });
+
+  it('moves through the stages of a feed', async () => {
+    const reply = (body: object) => ({ ok: true, json: async () => body });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/feeder/status')) {
+        return reply({ canFeed: true, cooldownEndsAt: null });
+      }
+      return init?.method === 'POST'
+        ? reply({ id: 'drop-1', status: 'requested' })
+        : reply({ id: 'drop-1', status: 'recording' });
+    });
+    render(<FeedButton />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: feedName })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: feedName }));
+
+    await act(() => jest.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByRole('button', { name: 'Recording…' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The camera is filming the drop.'
+    );
+
+    await act(() => jest.advanceTimersByTimeAsync(14_000));
+    expect(screen.getByRole('button', { name: 'Saving clip…' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Almost done. The clip is on its way.'
+    );
+  });
+
+  it('drops the last result once the cooldown ends', async () => {
+    const reply = (body: object) => ({ ok: true, json: async () => body });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/feeder/status')) {
+        return reply({ canFeed: true, cooldownEndsAt: null });
+      }
+      return init?.method === 'POST'
+        ? reply({
+            id: 'drop-1',
+            status: 'requested',
+            cooldownEndsAt: new Date(Date.now() + 60_000).toISOString(),
+          })
+        : reply({ id: 'drop-1', status: 'ready' });
+    });
+    render(<FeedButton />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: feedName })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: feedName }));
+    await act(() => jest.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByRole('status')).toHaveTextContent('Food dropped.');
+
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The feeder is ready.'
+    );
+  });
+
+  it('says why it is counting down', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        canFeed: false,
+        cooldownEndsAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      }),
+    });
+
+    render(<FeedButton />);
+
+    await screen.findByRole('button', { name: /Feed Again in/ });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The feeder was just used.'
+    );
+  });
+
   it('does not report a not-ready refusal to Sentry', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,

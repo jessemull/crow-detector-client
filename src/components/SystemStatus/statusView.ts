@@ -156,7 +156,7 @@ const UNAVAILABLE = {
   message: 'Feeding is unavailable right now.',
 };
 
-const CHECKING = { label: 'Checking…', message: '' };
+const CHECKING = { label: 'Checking…', message: 'Checking the feeder…' };
 
 /**
  * `buttonReady` is what the Feed button learned for itself: null until it
