@@ -330,6 +330,8 @@ const FeedButton: React.FC<FeedButtonProps> = ({
       setNowMs(now);
       if (Date.parse(cooldownEndsAt) <= now) {
         setCooldownEndsAt(null);
+        // What the last feed said is old news once the next one is allowed.
+        setMessage(null);
         void refreshStatus();
       }
     }, 1000);

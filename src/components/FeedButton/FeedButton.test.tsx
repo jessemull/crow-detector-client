@@ -141,6 +141,35 @@ describe('FeedButton', () => {
     );
   });
 
+  it('drops the last result once the cooldown ends', async () => {
+    const reply = (body: object) => ({ ok: true, json: async () => body });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/feeder/status')) {
+        return reply({ canFeed: true, cooldownEndsAt: null });
+      }
+      return init?.method === 'POST'
+        ? reply({
+            id: 'drop-1',
+            status: 'requested',
+            cooldownEndsAt: new Date(Date.now() + 60_000).toISOString(),
+          })
+        : reply({ id: 'drop-1', status: 'ready' });
+    });
+    render(<FeedButton />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: feedName })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: feedName }));
+    await act(() => jest.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByRole('status')).toHaveTextContent('Food dropped.');
+
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The feeder is ready.'
+    );
+  });
+
   it('says why it is counting down', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
