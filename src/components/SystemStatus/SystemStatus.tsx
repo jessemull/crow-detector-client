@@ -125,7 +125,7 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
       className={`items-center gap-2 font-urbanist text-sm font-medium tracking-[-0.32px] text-cc-ink/70 sm:gap-4 sm:text-base ${
         // Side columns share the spare width, so the middle stays centred.
         middle
-          ? 'mb-3 grid grid-cols-[1fr_auto_1fr] lg:mb-8'
+          ? 'mb-[17px] grid grid-cols-[1fr_auto_1fr] sm:mb-4 lg:mb-8'
           : 'mb-8 flex justify-between'
       } ${pending ? '' : 'content-fade-in'}`}
     >
