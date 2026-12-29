@@ -26,14 +26,14 @@ const row = (name: string, light: Light, state: string): StatusRow => ({
   state,
 });
 
-const hub = {
+const HUB = {
   ok: row('Home Hub', 'ok', 'Connected'),
   down: row('Home Hub', 'down', 'Not checking in'),
   checking: row('Home Hub', 'off', 'Checking'),
   unknown: row('Home Hub', 'off', 'Unknown'),
 };
-const cloudOk = row('Cloud', 'ok', 'Connected');
-const cloudDown = row('Cloud', 'down', 'Not responding');
+const CLOUD_OK = row('Cloud', 'ok', 'Connected');
+const CLOUD_DOWN = row('Cloud', 'down', 'Not responding');
 
 const notReady = (
   result: Exclude<SystemStatusResult, { kind: 'ready' }>,
@@ -48,17 +48,25 @@ const notReady = (
     weather: null,
     rows: [
       ...names.map((name) => row(name, 'off', state)),
-      loading ? hub.checking : hub.unknown,
-      loading ? row('Cloud', 'off', state) : cloudDown,
+      loading ? HUB.checking : HUB.unknown,
+      loading ? row('Cloud', 'off', state) : CLOUD_DOWN,
     ],
   };
 };
 
 const formatClipTime = (value: string, now: Date): string => {
   const date = new Date(value);
-  return date.toDateString() === now.toDateString()
-    ? date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
 };
 
 type Parts = Omit<StatusView, 'weather'>;
@@ -93,8 +101,8 @@ export const shelterView = (
       summary: 'Checking',
       rows: [
         row('Camera', 'off', 'Checking'),
-        hub.checking,
-        cloudOk,
+        HUB.checking,
+        CLOUD_OK,
         row('Video Upload', 'off', 'Checking'),
       ],
     },
@@ -103,8 +111,8 @@ export const shelterView = (
       summary: 'Online',
       rows: [
         row('Camera', 'ok', 'Streaming'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
         row('Video Upload', 'ok', lastClip),
       ],
     },
@@ -113,8 +121,8 @@ export const shelterView = (
       summary: 'Offline',
       rows: [
         row('Camera', 'off', 'Unknown'),
-        hub.down,
-        cloudOk,
+        HUB.down,
+        CLOUD_OK,
         row('Video Upload', 'off', 'Unknown'),
       ],
     },
@@ -123,8 +131,8 @@ export const shelterView = (
       summary: 'Offline',
       rows: [
         row('Camera', 'down', 'Not responding'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
         row('Video Upload', 'off', 'Waiting on camera'),
       ],
     },
@@ -133,8 +141,8 @@ export const shelterView = (
       summary: 'New clips delayed',
       rows: [
         row('Camera', 'ok', 'Streaming'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
         row('Video Upload', 'down', 'Last upload failed'),
       ],
     },
@@ -148,21 +156,33 @@ const UNAVAILABLE = {
   message: 'Feeding is unavailable right now.',
 };
 
-export const feederView = (result: SystemStatusResult): StatusView => {
-  // The Feed button checks the API itself, so it is left alone until we know.
+const CHECKING = { label: 'Checking…', message: '' };
+
+/**
+ * `buttonReady` is what the Feed button learned for itself: null until it
+ * knows, false when it cannot feed whatever the status says.
+ */
+export const feederView = (
+  result: SystemStatusResult,
+  buttonReady: boolean | null = true
+): StatusView => {
   if (result.kind !== 'ready') {
-    return notReady(result, ['Camera', 'Feed Button']);
+    const view = notReady(result, ['Camera', 'Feed Button']);
+    return result.kind === 'loading'
+      ? view
+      : { ...view, unavailable: UNAVAILABLE };
   }
 
   const views: Record<FeederState, Parts> = {
     checking: {
       light: 'off',
       summary: 'Checking',
+      unavailable: CHECKING,
       rows: [
         row('Camera', 'off', 'Checking'),
         row('Feed Button', 'off', 'Checking'),
-        hub.checking,
-        cloudOk,
+        HUB.checking,
+        CLOUD_OK,
       ],
     },
     ready: {
@@ -171,8 +191,8 @@ export const feederView = (result: SystemStatusResult): StatusView => {
       rows: [
         row('Camera', 'ok', 'Streaming'),
         row('Feed Button', 'ok', 'Ready'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
       ],
     },
     closed: {
@@ -180,13 +200,13 @@ export const feederView = (result: SystemStatusResult): StatusView => {
       summary: 'Closed',
       unavailable: {
         label: 'Feeder Closed',
-        message: 'The feeder is inside. Check back on a dry day.',
+        message: 'The feeder is closed right now.',
       },
       rows: [
         row('Camera', 'off', 'Off'),
         row('Feed Button', 'off', 'Off'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
       ],
     },
     'button-down': {
@@ -196,8 +216,8 @@ export const feederView = (result: SystemStatusResult): StatusView => {
       rows: [
         row('Camera', 'ok', 'Streaming'),
         row('Feed Button', 'down', 'Not checking in'),
-        hub.ok,
-        cloudOk,
+        HUB.ok,
+        CLOUD_OK,
       ],
     },
     offline: {
@@ -207,11 +227,30 @@ export const feederView = (result: SystemStatusResult): StatusView => {
       rows: [
         row('Camera', 'off', 'Unknown'),
         row('Feed Button', 'off', 'Unknown'),
-        hub.down,
-        cloudOk,
+        HUB.down,
+        CLOUD_OK,
       ],
     },
   };
 
-  return { ...views[result.data.feeder.state], weather: result.data.weather };
+  const { state } = result.data.feeder;
+  const view = { ...views[state], weather: result.data.weather };
+
+  if (buttonReady === null) {
+    return { ...view, pending: true };
+  }
+  if (!buttonReady && state === 'ready') {
+    return {
+      ...view,
+      light: 'down',
+      summary: 'Feeding unavailable',
+      rows: [
+        row('Camera', 'ok', 'Streaming'),
+        row('Feed Button', 'down', 'Unavailable'),
+        HUB.ok,
+        CLOUD_OK,
+      ],
+    };
+  }
+  return view;
 };

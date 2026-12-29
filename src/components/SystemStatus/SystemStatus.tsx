@@ -1,7 +1,7 @@
 'use client';
 
 import { Cloud, CloudRain, CloudSun, type LucideIcon, Sun } from 'lucide-react';
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import type { WeatherRating } from '@hooks/useSystemStatus';
 
@@ -26,25 +26,58 @@ const Mark = ({ light }: { light: Light }) => (
   />
 );
 
-/** Holds the row with plain wording until the first answer arrives. */
-const StatusPlaceholder = ({ withMiddle }: { withMiddle: boolean }) => (
-  <div
-    data-testid="status-placeholder"
-    className={`mb-8 items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
-      withMiddle ? 'grid grid-cols-3' : 'flex justify-between'
-    }`}
-  >
-    <p className="flex items-center gap-2 justify-self-start">
-      <Mark light="off" />
-      Checking…
-    </p>
-    {withMiddle ? <p className="text-center">Loading visits…</p> : null}
-    <p className="flex items-center gap-2 justify-self-end">
-      <Cloud aria-hidden="true" className="h-4 w-4" />
-      Weather…
-    </p>
-  </div>
-);
+type Tip = 'status' | 'weather';
+
+type DisclosureProps = {
+  align: 'left' | 'right';
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  label: React.ReactNode;
+  children: React.ReactNode;
+};
+
+const Disclosure = ({
+  align,
+  open,
+  onOpen,
+  onClose,
+  label,
+  children,
+}: DisclosureProps) => {
+  const id = useId();
+  const left = align === 'left';
+
+  return (
+    <div
+      className={`relative ${left ? 'justify-self-start' : 'justify-self-end'}`}
+      onMouseEnter={onOpen}
+      onMouseLeave={onClose}
+    >
+      <button
+        type="button"
+        aria-describedby={id}
+        // Click and focus cover touch screens and keyboards, which cannot hover.
+        onClick={onOpen}
+        onFocus={onOpen}
+        onBlur={onClose}
+        className="flex cursor-default items-center gap-2"
+      >
+        {label}
+      </button>
+
+      {/* Top padding, not margin, so the pointer can move onto the tooltip. */}
+      <div
+        id={id}
+        role="tooltip"
+        hidden={!open}
+        className={`absolute top-full z-20 w-64 pt-2 ${left ? 'left-0' : 'right-0'}`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
 
 type SystemStatusProps = {
   status: StatusView;
@@ -53,52 +86,55 @@ type SystemStatusProps = {
 };
 
 const SystemStatus = ({ status, middle }: SystemStatusProps) => {
-  const [open, setOpen] = useState(false);
-  const tooltipId = useId();
-  const [weatherOpen, setWeatherOpen] = useState(false);
-  const forecastId = useId();
-  const { weather } = status;
+  const [openTip, setOpenTip] = useState<Tip | null>(null);
+  const { pending, weather } = status;
   const WeatherIcon = weather ? WEATHER[weather.rating] : null;
 
-  if (status.pending) {
-    return <StatusPlaceholder withMiddle={Boolean(middle)} />;
-  }
+  // On the document, so Escape also closes a tooltip opened by hovering.
+  useEffect(() => {
+    if (!openTip) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenTip(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [openTip]);
 
+  const tipProps = (tip: Tip) => ({
+    open: openTip === tip,
+    onOpen: () => setOpenTip(tip),
+    onClose: () => setOpenTip((current) => (current === tip ? null : current)),
+  });
+
+  // One element for both states, so the middle stays a live region that screen
+  // readers are already watching when its text changes.
   return (
     <div
-      className={`items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
-        middle ? 'grid grid-cols-3' : 'flex justify-between'
-      } content-fade-in mb-8`}
+      data-testid={pending ? 'status-placeholder' : undefined}
+      className={`mb-8 items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
+        // Phones wrap a column to two lines, so room is held for both.
+        middle ? 'grid min-h-12 grid-cols-3 sm:min-h-6' : 'flex justify-between'
+      } ${pending ? '' : 'content-fade-in'}`}
     >
-      <div
-        className="relative justify-self-start"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-      >
-        <button
-          type="button"
-          aria-describedby={tooltipId}
-          // Click and focus cover touch screens and keyboards, which cannot hover.
-          onClick={() => setOpen(true)}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setOpen(false);
-            }
-          }}
-          className="flex cursor-default items-center gap-2"
-        >
-          <Mark light={status.light} />
-          {status.summary}
-        </button>
-
-        {/* Top padding, not margin, so the pointer can move onto the tooltip. */}
-        <div
-          id={tooltipId}
-          role="tooltip"
-          hidden={!open}
-          className="absolute left-0 top-full z-20 w-64 pt-2"
+      {pending ? (
+        <p className="flex items-center gap-2 justify-self-start">
+          <Mark light="off" />
+          Checking…
+        </p>
+      ) : (
+        <Disclosure
+          align="left"
+          {...tipProps('status')}
+          label={
+            <>
+              <Mark light={status.light} />
+              {status.summary}
+            </>
+          }
         >
           <ul className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
             {status.rows.map((item) => (
@@ -115,8 +151,8 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
               </li>
             ))}
           </ul>
-        </div>
-      </div>
+        </Disclosure>
+      )}
 
       {middle ? (
         <p className="text-center" aria-live="polite">
@@ -124,40 +160,26 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
         </p>
       ) : null}
 
-      {weather && WeatherIcon ? (
-        <div
-          className="relative justify-self-end"
-          onMouseEnter={() => setWeatherOpen(true)}
-          onMouseLeave={() => setWeatherOpen(false)}
+      {pending ? (
+        <p className="flex items-center gap-2 justify-self-end">
+          <Cloud aria-hidden="true" className="h-4 w-4" />
+          Weather…
+        </p>
+      ) : weather && WeatherIcon ? (
+        <Disclosure
+          align="right"
+          {...tipProps('weather')}
+          label={
+            <>
+              <WeatherIcon aria-hidden="true" className="h-4 w-4" />
+              Weather: {weather.rating}
+            </>
+          }
         >
-          <button
-            type="button"
-            aria-describedby={forecastId}
-            onClick={() => setWeatherOpen(true)}
-            onFocus={() => setWeatherOpen(true)}
-            onBlur={() => setWeatherOpen(false)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setWeatherOpen(false);
-              }
-            }}
-            className="flex cursor-default items-center gap-2"
-          >
-            <WeatherIcon aria-hidden="true" className="h-4 w-4" />
-            Weather: {weather.rating}
-          </button>
-
-          <div
-            id={forecastId}
-            role="tooltip"
-            hidden={!weatherOpen}
-            className="absolute right-0 top-full z-20 w-64 pt-2"
-          >
-            <p className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
-              {weather.summary}
-            </p>
-          </div>
-        </div>
+          <p className="rounded-xl border border-cc-ink/10 bg-white px-4 py-2 text-left text-sm text-cc-ink">
+            {weather.summary}
+          </p>
+        </Disclosure>
       ) : null}
     </div>
   );

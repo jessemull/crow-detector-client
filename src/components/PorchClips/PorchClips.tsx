@@ -9,10 +9,10 @@ import {
   clipCardMetaClassName,
   formatRecordedAt,
 } from '@components/VisitClips';
-import { isAllowedPlaybackUrl } from '@utils/playbackUrl';
 import SystemStatus from '@components/SystemStatus/SystemStatus';
 import { shelterView } from '@components/SystemStatus/statusView';
 import { useSystemStatus } from '@hooks/useSystemStatus';
+import { isAllowedPlaybackUrl } from '@utils/playbackUrl';
 
 export type PorchClip = {
   name: string;
@@ -327,7 +327,7 @@ const PorchClips: React.FC = () => {
 
   const clipCountLabel = totalCount === 1 ? '1 visit' : `${totalCount} visits`;
   const statusMessage = loading
-    ? 'Loading…'
+    ? 'Loading visits…'
     : error
       ? error
       : totalCount === 0

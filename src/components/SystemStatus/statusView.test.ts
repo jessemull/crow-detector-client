@@ -31,7 +31,7 @@ describe('statusView', () => {
   });
 
   it.each([
-    ['checking', 'Checking', undefined],
+    ['checking', 'Checking', 'Checking…'],
     ['ready', 'Ready to feed', undefined],
     ['closed', 'Closed', 'Feeder Closed'],
     ['button-down', 'Feeding unavailable', 'Unavailable'],
@@ -51,6 +51,7 @@ describe('statusView', () => {
 
     expect(clip(new Date(2026, 11, 28, 10, 36))).toBe('Last clip 10:36 AM');
     expect(clip(new Date(2026, 11, 27, 10, 36))).toBe('Last clip Dec 27');
+    expect(clip(new Date(2025, 11, 27, 10, 36))).toBe('Last clip Dec 27, 2025');
   });
 
   it('separates still loading from an unreachable API', () => {
@@ -58,6 +59,43 @@ describe('statusView', () => {
     expect(shelterView({ kind: 'unavailable' }).summary).toBe(
       'Status unavailable'
     );
-    expect(feederView({ kind: 'unavailable' }).unavailable).toBeUndefined();
+    expect(feederView({ kind: 'loading' }).unavailable).toBeUndefined();
+    expect(feederView({ kind: 'unavailable' }).unavailable?.label).toBe(
+      'Unavailable'
+    );
+  });
+
+  it('waits for the Feed button, then agrees with it', () => {
+    const result = ready('online', 'ready');
+
+    expect(feederView(result, null).pending).toBe(true);
+    expect(feederView(result, false).summary).toBe('Feeding unavailable');
+    expect(feederView(result, true).summary).toBe('Ready to feed');
+    expect(feederView(ready('online', 'closed'), false).summary).toBe('Closed');
+  });
+
+  it('explains a closed feeder without guessing at the cause', () => {
+    expect(feederView(ready('online', 'closed')).unavailable?.message).toBe(
+      'The feeder is closed right now.'
+    );
+  });
+
+  it('passes the weather through and marks a silent hub as down', () => {
+    const weather = { rating: 'Good', summary: 'Clear.' } as const;
+    const view = shelterView({
+      kind: 'ready',
+      data: {
+        shelter: { state: 'offline', lastUploadAt: null },
+        feeder: { state: 'offline' },
+        weather,
+      },
+    });
+
+    expect(view.weather).toEqual(weather);
+    expect(view.rows[1]).toEqual({
+      name: 'Home Hub',
+      light: 'down',
+      state: 'Not checking in',
+    });
   });
 });

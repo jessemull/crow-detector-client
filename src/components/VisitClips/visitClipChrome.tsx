@@ -9,9 +9,6 @@ export const clipCardMetaClassName =
   'flex items-baseline justify-between gap-3 px-5 py-4 md:px-6 md:py-5';
 
 /** Same type as the Shelter Cam / Feeder Cam blurbs. */
-export const statusLineClassName =
-  'mx-auto mb-6 max-w-xl text-center font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg';
-
 const recordedAtFormat: Intl.DateTimeFormatOptions = {
   weekday: 'long',
   month: 'short',

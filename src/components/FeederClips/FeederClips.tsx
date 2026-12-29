@@ -303,7 +303,9 @@ const FeederClips: React.FC = () => {
   const failedPlaybackUrlsRef = useRef(new Set<string>());
   const loadedOnceRef = useRef(false);
 
-  const status = feederView(useSystemStatus());
+  const systemStatus = useSystemStatus();
+  const [buttonReady, setButtonReady] = useState<boolean | null>(null);
+  const status = feederView(systemStatus, buttonReady);
   const loadFeeds = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
     const apiBaseUrl = getApiBaseUrl();
@@ -557,8 +559,9 @@ const FeederClips: React.FC = () => {
           </div>
           <div className="mt-8 flex justify-center md:mt-10">
             <FeedButton
-              pending={status.pending}
+              pending={systemStatus.kind === 'loading'}
               unavailable={status.unavailable}
+              onReadyChange={setButtonReady}
               onFeedReady={() => {
                 void loadFeeds({ silent: true });
               }}

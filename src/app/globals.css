@@ -207,7 +207,7 @@ body {
     inset 0 -2px 3px rgba(0, 0, 0, 0.08);
 }
 
-/* Off, not busy: flat grey, so it cannot be read as pressable. */
+/* Off or still checking: flat grey, so it cannot be read as pressable. */
 .feed-plunger.feed-plunger--unavailable:disabled {
   --feed-c: #b8b8b8;
   --feed-hi: #c4c4c4;
@@ -255,7 +255,7 @@ body {
   }
 }
 
-/* Content that replaces a loading skeleton. */
+/* Content that replaces a skeleton or placeholder. */
 @media (prefers-reduced-motion: no-preference) {
   .content-fade-in {
     animation: content-fade-in 200ms ease-out;

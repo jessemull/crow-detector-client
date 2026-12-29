@@ -4,5 +4,4 @@ export {
   clipCardClassName,
   clipCardMetaClassName,
   formatRecordedAt,
-  statusLineClassName,
 } from './visitClipChrome';

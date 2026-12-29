@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import * as Sentry from '@sentry/nextjs';
 import FeedButton, { formatCountdown } from './FeedButton';
 
 expect.extend(toHaveNoViolations);
@@ -38,6 +39,10 @@ describe('formatCountdown', () => {
   });
 });
 
+jest.mock('@sentry/nextjs', () => ({
+  captureException: jest.fn(),
+}));
+
 describe('FeedButton', () => {
   const fetchMock = jest.fn();
 
@@ -49,6 +54,7 @@ describe('FeedButton', () => {
     delete process.env.NEXT_PUBLIC_FEEDER_DISPENSE_ENABLED;
     global.fetch = fetchMock as unknown as typeof fetch;
     jest.useFakeTimers();
+    jest.mocked(Sentry.captureException).mockClear();
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -85,6 +91,45 @@ describe('FeedButton', () => {
     ).toBeTruthy();
   });
 
+  it('switches off, says why, and tells the page', async () => {
+    const onReadyChange = jest.fn();
+    render(
+      <FeedButton
+        onReadyChange={onReadyChange}
+        unavailable={{ label: 'Feeder Closed', message: 'Closed for now.' }}
+      />
+    );
+
+    await waitFor(() => expect(onReadyChange).toHaveBeenCalledWith(true));
+    const button = screen.getByRole('button', { name: 'Feeder Closed' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass('feed-plunger--unavailable');
+    expect(screen.getByRole('status')).toHaveTextContent('Closed for now.');
+  });
+
+  it('stays grey while the caller is still loading', () => {
+    render(<FeedButton pending />);
+
+    const button = screen.getByRole('button', { name: 'Checking…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass('feed-plunger--unavailable');
+  });
+
+  it('checks again after a failed status, and reports it once', async () => {
+    const onReadyChange = jest.fn();
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    render(<FeedButton onReadyChange={onReadyChange} />);
+
+    await waitFor(() => expect(onReadyChange).toHaveBeenLastCalledWith(false));
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+
+    expect(screen.getByRole('button', { name: feedName })).toBeEnabled();
+    expect(onReadyChange).toHaveBeenLastCalledWith(true);
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
   it('says the feeder is not configured when the API base is missing', async () => {
     delete process.env.NEXT_PUBLIC_API_BASE_URL;
     render(<FeedButton />);
@@ -108,7 +153,9 @@ describe('FeedButton', () => {
     render(<FeedButton />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: feedName })).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Unavailable' })
+      ).toBeDisabled();
     });
   });
 
@@ -121,7 +168,9 @@ describe('FeedButton', () => {
     render(<FeedButton />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: feedName })).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Unavailable' })
+      ).toBeDisabled();
     });
   });
 

@@ -31,6 +31,7 @@ describe('Feeder Cam', () => {
   it('loads the feeder page', () => {
     cy.visit('/feeder');
     cy.get('main h1').should('contain', 'Feeder Cam');
+    cy.get('main button').should('exist');
   });
 });
 
