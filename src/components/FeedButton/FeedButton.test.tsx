@@ -82,13 +82,37 @@ describe('FeedButton', () => {
     render(<FeedButton />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: feedName })).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Unavailable' })
+      ).toBeDisabled();
     });
     expect(
       screen.getByText(
         'The feeder is offline while hardware is being finished.'
       )
     ).toBeTruthy();
+    expect(screen.getByRole('button')).toHaveClass('feed-plunger--unavailable');
+  });
+
+  it('does not report a not-ready refusal to Sentry', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ canFeed: true, cooldownEndsAt: null }),
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ code: 'FEEDER_NOT_READY', message: 'Not ready.' }),
+    });
+    render(<FeedButton />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: feedName })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: feedName }));
+
+    expect(await screen.findByText('Not ready.')).toBeTruthy();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
   it('switches off, says why, and tells the page', async () => {

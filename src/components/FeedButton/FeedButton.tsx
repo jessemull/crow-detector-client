@@ -318,20 +318,23 @@ const FeedButton: React.FC<FeedButtonProps> = ({
   const coolingDown = countdown !== null;
   const apiConfigured = Boolean(getApiBaseUrl());
   const statusFailing = apiConfigured && statusLoaded && !statusOk;
-  const off =
-    unavailable ?? (dispenseEnabled && statusFailing ? UNAVAILABLE : undefined);
+  const ownOff = !dispenseEnabled
+    ? { label: UNAVAILABLE.label, message: OFFLINE_MESSAGE }
+    : statusFailing
+      ? UNAVAILABLE
+      : undefined;
+  const off = unavailable ?? ownOff;
   const ready =
     apiConfigured && !statusLoaded
       ? null
       : dispenseEnabled && (!apiConfigured || statusOk);
   const disabled =
     Boolean(off) ||
-    !dispenseEnabled ||
     busy ||
     coolingDown ||
     (apiConfigured && (!statusLoaded || !statusOk));
-  const statusMessage =
-    message || off?.message || (!dispenseEnabled ? OFFLINE_MESSAGE : null);
+  // A feed in progress is not interrupted by why the next one cannot start.
+  const statusMessage = message || (busy ? null : off?.message);
 
   useEffect(() => {
     if (ready !== null) {
@@ -398,7 +401,8 @@ const FeedButton: React.FC<FeedButtonProps> = ({
           setCooldownEndsAt(conflictCooldown);
           setNowMs(Date.now());
         }
-        if (created.status >= 500) {
+        // Not ready is an ordinary refusal from the server's feed gate.
+        if (created.status >= 500 && createdBody.code !== 'FEEDER_NOT_READY') {
           Sentry.captureException(
             new Error(`Feeder dispense answered ${created.status}`)
           );
