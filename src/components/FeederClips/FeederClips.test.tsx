@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import type { SystemStatusResult } from '@hooks/useSystemStatus';
 import FeederClips from './FeederClips';
 
 expect.extend(toHaveNoViolations);
@@ -32,6 +33,12 @@ const feedsCallCount = (fetchMock: jest.Mock) =>
   fetchMock.mock.calls.filter((call) =>
     String(call[0]).endsWith('/feeder/feeds')
   ).length;
+
+let mockSystemStatus: SystemStatusResult = { kind: 'loading' };
+
+jest.mock('@hooks/useSystemStatus', () => ({
+  useSystemStatus: () => mockSystemStatus,
+}));
 
 describe('FeederClips', () => {
   const fetchMock = jest.fn();
@@ -828,5 +835,29 @@ describe('FeederClips', () => {
     });
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('greys the button and agrees in the row when the feeder is closed', async () => {
+    mockSystemStatus = {
+      kind: 'ready',
+      data: {
+        shelter: { state: 'online', lastUploadAt: null },
+        feeder: { state: 'closed' },
+        weather: null,
+      },
+    };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith('/feeder/status')
+        ? okStatus
+        : { ok: true, json: async () => feedsPayload }
+    );
+
+    render(<FeederClips />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Feeder Closed' })
+    ).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Closed' })).toBeVisible();
+    mockSystemStatus = { kind: 'loading' };
   });
 });

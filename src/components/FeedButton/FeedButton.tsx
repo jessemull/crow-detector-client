@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const getApiBaseUrl = (): string =>
@@ -18,6 +19,14 @@ const FETCH_TIMEOUT_MS = 15_000;
 
 const OFFLINE_MESSAGE =
   'The feeder is offline while hardware is being finished.';
+
+/** How often to check again after /feeder/status fails. */
+const RETRY_MS = 30_000;
+
+const UNAVAILABLE = {
+  label: 'Unavailable',
+  message: 'Feeding is unavailable right now.',
+};
 
 type FeederStatus = {
   canFeed: boolean;
@@ -128,12 +137,17 @@ const parseDispenseStatus = (value: unknown): DispenseStatusResponse | null => {
   return { id: body.id, status: body.status };
 };
 
-const fetchWithTimeout = async (
+/** The timeout covers the body too, so a stalled one cannot hang the button. */
+const fetchJsonWithTimeout = async (
   input: string,
   init: RequestInit | undefined,
   timeoutMs: number,
   externalSignal?: AbortSignal
-): Promise<Response> => {
+): Promise<{
+  ok: boolean;
+  status: number;
+  body: Record<string, unknown>;
+}> => {
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort(externalSignal?.reason);
   if (externalSignal) {
@@ -148,10 +162,15 @@ const fetchWithTimeout = async (
     timeoutMs
   );
   try {
-    return await fetch(input, {
+    const response = await fetch(input, {
       ...init,
       signal: controller.signal,
     });
+    const body = await readJsonBody(response);
+    if (controller.signal.aborted) {
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }
+    return { ok: response.ok, status: response.status, body };
   } finally {
     window.clearTimeout(timeoutId);
     externalSignal?.removeEventListener('abort', onExternalAbort);
@@ -178,15 +197,26 @@ export const formatCountdown = (
 };
 
 type FeedButtonProps = {
+  /** Switches the button off and says why. */
+  unavailable?: { label: string; message: string };
+  /** Shows the grey placeholder while the caller is still loading. */
+  pending?: boolean;
   /** Called after a dispense reaches ready so the gallery can refresh. */
   onFeedReady?: () => void;
+  /** Told whether this button can feed at all, once it knows. */
+  onReadyChange?: (ready: boolean) => void;
 };
 
 /**
  * Asks the API for a dispense. The feeder host records a short clip.
  * Lives on Feeder Cam; the home hero only links here.
  */
-const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
+const FeedButton: React.FC<FeedButtonProps> = ({
+  onFeedReady,
+  onReadyChange,
+  unavailable,
+  pending,
+}) => {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cooldownEndsAt, setCooldownEndsAt] = useState<string | null>(null);
@@ -196,6 +226,16 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
   const [statusOk, setStatusOk] = useState(false);
   const statusAbortRef = useRef<AbortController | null>(null);
   const dispenseAbortRef = useRef<AbortController | null>(null);
+  const statusReportedRef = useRef(false);
+
+  /** Reports one failure per outage, not one per retry. */
+  const statusFailed = useCallback((error: unknown) => {
+    setStatusOk(false);
+    if (!statusReportedRef.current) {
+      statusReportedRef.current = true;
+      Sentry.captureException(error);
+    }
+  }, []);
 
   const refreshStatus = useCallback(async () => {
     const apiBase = getApiBaseUrl();
@@ -208,19 +248,15 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
     const controller = new AbortController();
     statusAbortRef.current = controller;
     try {
-      const response = await fetchWithTimeout(
+      const response = await fetchJsonWithTimeout(
         `${apiBase}/feeder/status`,
         { cache: 'no-store' },
         FETCH_TIMEOUT_MS,
         controller.signal
       );
-      if (!response.ok) {
-        setStatusOk(false);
-        return;
-      }
-      const body = parseFeederStatus(await response.json());
+      const body = response.ok ? parseFeederStatus(response.body) : null;
       if (!body) {
-        setStatusOk(false);
+        statusFailed(new Error(`Feeder status answered ${response.status}`));
         return;
       }
       if (body.canFeed) {
@@ -228,6 +264,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
       } else {
         setCooldownEndsAt(body.cooldownEndsAt);
       }
+      statusReportedRef.current = false;
       setStatusOk(true);
     } catch (error) {
       // Unmount aborts our controller; fetchWithTimeout timeouts do not.
@@ -239,13 +276,13 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
         return;
       }
       // Fail closed: do not enable the plunger without a known status.
-      setStatusOk(false);
+      statusFailed(error);
     } finally {
       if (statusAbortRef.current === controller) {
         setStatusLoaded(true);
       }
     }
-  }, []);
+  }, [statusFailed]);
 
   useEffect(() => {
     // Defer so setState does not run synchronously inside the effect.
@@ -280,12 +317,53 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
     : null;
   const coolingDown = countdown !== null;
   const apiConfigured = Boolean(getApiBaseUrl());
+  const statusFailing = apiConfigured && statusLoaded && !statusOk;
+  const ownOff = !dispenseEnabled
+    ? { label: UNAVAILABLE.label, message: OFFLINE_MESSAGE }
+    : statusFailing
+      ? UNAVAILABLE
+      : undefined;
+  const off = unavailable ?? ownOff;
+  const ready =
+    apiConfigured && !statusLoaded
+      ? null
+      : dispenseEnabled && (!apiConfigured || statusOk);
   const disabled =
-    !dispenseEnabled ||
+    Boolean(off) ||
     busy ||
     coolingDown ||
     (apiConfigured && (!statusLoaded || !statusOk));
-  const statusMessage = !dispenseEnabled ? OFFLINE_MESSAGE : message;
+  // A feed in progress is not interrupted by why the next one cannot start.
+  const statusMessage = message || (busy ? null : off?.message);
+
+  useEffect(() => {
+    if (ready !== null) {
+      onReadyChange?.(ready);
+    }
+  }, [ready, onReadyChange]);
+
+  useEffect(() => {
+    if (!statusFailing) {
+      return;
+    }
+    const retry = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        void refreshStatus();
+      }
+    }, RETRY_MS);
+    return () => window.clearInterval(retry);
+  }, [statusFailing, refreshStatus]);
+
+  // A result from before the feeder closed would hide why it is closed now.
+  // One that arrives during a feed is kept.
+  const isOff = Boolean(off);
+  const [wasOff, setWasOff] = useState(isOff);
+  if (isOff !== wasOff) {
+    setWasOff(isOff);
+    if (isOff && !busy) {
+      setMessage(null);
+    }
+  }
 
   const onClick = async () => {
     if (!dispenseEnabled) {
@@ -305,13 +383,13 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
     setBusy(true);
     setMessage(null);
     try {
-      const created = await fetchWithTimeout(
+      const created = await fetchJsonWithTimeout(
         `${apiBase}/feeder/dispense`,
         { method: 'POST' },
         FETCH_TIMEOUT_MS,
         controller.signal
       );
-      const createdBody = await readJsonBody(created);
+      const createdBody = created.body;
       if (!created.ok) {
         const conflictCooldown = parseCooldownEndsAt(
           createdBody.cooldownEndsAt
@@ -322,6 +400,12 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
         ) {
           setCooldownEndsAt(conflictCooldown);
           setNowMs(Date.now());
+        }
+        // Not ready is an ordinary refusal from the server's feed gate.
+        if (created.status >= 500 && createdBody.code !== 'FEEDER_NOT_READY') {
+          Sentry.captureException(
+            new Error(`Feeder dispense answered ${created.status}`)
+          );
         }
         setMessage(
           readErrorMessage(
@@ -346,7 +430,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
       const deadline = Date.now() + 60_000;
       while (Date.now() < deadline) {
         await sleep(2000, controller.signal);
-        const statusResponse = await fetchWithTimeout(
+        const statusResponse = await fetchJsonWithTimeout(
           `${apiBase}/feeder/dispense/${body.id}`,
           undefined,
           FETCH_TIMEOUT_MS,
@@ -355,7 +439,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
         if (!statusResponse.ok) {
           continue;
         }
-        const status = parseDispenseStatus(await statusResponse.json());
+        const status = parseDispenseStatus(statusResponse.body);
         if (!status) {
           continue;
         }
@@ -382,6 +466,7 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
       ) {
         return;
       }
+      Sentry.captureException(error);
       setMessage('The feeder could not be reached.');
     } finally {
       if (dispenseAbortRef.current === controller) {
@@ -390,11 +475,19 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
     }
   };
 
-  const label = busy
-    ? 'Feeding…'
-    : coolingDown && countdown
-      ? `Feed Again in ${countdown}`
-      : 'Feed the Critters';
+  // Grey until both answers arrive, so the button is never red and then not.
+  const checking = !busy && (pending || (apiConfigured && !statusLoaded));
+
+  const label = checking
+    ? 'Checking…'
+    : busy
+      ? 'Feeding…'
+      : off
+        ? off.label
+        : coolingDown && countdown
+          ? `Feed Again in ${countdown}`
+          : 'Feed the Critters';
+  const greyed = !busy && (checking || isOff);
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
@@ -403,11 +496,11 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
         onClick={() => {
           void onClick();
         }}
-        disabled={disabled}
-        className="feed-plunger"
+        disabled={disabled || checking}
+        className={`feed-plunger ${greyed ? 'feed-plunger--unavailable' : ''}`}
         aria-label={label}
         aria-busy={busy}
-        aria-disabled={disabled}
+        aria-disabled={disabled || checking}
       >
         <span className="feed-plunger__dome" aria-hidden="true">
           <span className="feed-plunger__label">
@@ -423,14 +516,15 @@ const FeedButton: React.FC<FeedButtonProps> = ({ onFeedReady }) => {
           </span>
         </span>
       </button>
-      {statusMessage ? (
-        <p
-          className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink"
-          role="status"
-        >
-          {statusMessage}
-        </p>
-      ) : null}
+      {/* Always present, so a late message is announced and does not push the
+          page down. Phones can wrap it to two lines. */}
+      <div className="min-h-12 sm:min-h-6" role="status">
+        {statusMessage && !checking ? (
+          <p className="max-w-md text-center font-urbanist text-base font-medium text-cc-ink">
+            {statusMessage}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 };

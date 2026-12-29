@@ -22,7 +22,7 @@
 crow-detector-client/
 ├── src/
 │   ├── app/                 # Routes: /, /about, /porch (Shelter Cam), /feeder (Feeder Cam)
-│   ├── components/          # Header, Footer, HomePage, About, PorchClips, SplashBackground, UtilityNotice, GaRouteListener
+│   ├── components/          # Header, Footer, HomePage, About, PorchClips, FeederClips, FeedButton, SystemStatus, SplashBackground, UtilityNotice, GaRouteListener
 │   ├── constants/           # Shared constants (when present)
 │   ├── hooks/               # Shared hooks (when present)
 │   ├── types/
@@ -134,7 +134,7 @@ Follow `docs/COMMENTS.md`. Prefer self-documenting names; comments explain **why
 
 ### Data
 
-- Marketing pages are static. Shelter Cam fetches `${NEXT_PUBLIC_API_BASE_URL}/porch/clips`; Feeder Cam fetches `/feeder/feeds` and `/feeder/status` in the browser. Do not hardcode that host — use the env var.
+- Marketing pages are static. Shelter Cam fetches `${NEXT_PUBLIC_API_BASE_URL}/porch/clips`; Feeder Cam fetches `/feeder/feeds` and `/feeder/status`; both poll `/status`, all in the browser. Do not hardcode that host — use the env var.
 
 ### State
 

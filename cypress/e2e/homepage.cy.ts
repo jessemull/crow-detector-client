@@ -31,6 +31,8 @@ describe('Feeder Cam', () => {
   it('loads the feeder page', () => {
     cy.visit('/feeder');
     cy.get('main h1').should('contain', 'Feeder Cam');
+    // The status light's button appears once the first status check settles.
+    cy.get('main button[aria-describedby]', { timeout: 20000 }).should('exist');
   });
 });
 

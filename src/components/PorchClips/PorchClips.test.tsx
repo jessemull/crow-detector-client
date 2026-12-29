@@ -28,6 +28,10 @@ const recordedLabel = new Date('2026-11-14T20:00:00.000Z').toLocaleString(
   }
 );
 
+jest.mock('@hooks/useSystemStatus', () => ({
+  useSystemStatus: () => ({ kind: 'unavailable' }),
+}));
+
 describe('PorchClips', () => {
   const fetchMock = jest.fn();
   const recordedAt = '2026-11-14T20:00:00.000Z';
@@ -145,15 +149,15 @@ describe('PorchClips', () => {
 
     const { container } = render(<PorchClips />);
 
-    expect(await screen.findByText('Loading…')).toBeTruthy();
+    expect(await screen.findByTestId('status-placeholder')).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
     expect(document.querySelectorAll('article')).toHaveLength(2);
     expect(document.querySelector('.aspect-video')).toBeTruthy();
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.getByTestId('status-placeholder')).toBeTruthy();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Shelter Cam' })
         .parentElement?.className
-    ).toContain('mb-10');
+    ).toContain('mb-7');
 
     await act(async () => {
       resolveFetch?.({

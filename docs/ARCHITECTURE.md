@@ -21,16 +21,16 @@ Local `npm run proxy` (signed cookies) → test CloudFront domain
 
 ## Folder structure
 
-| Path                                                       | Role                                                                                                                                                   |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/app/`                                                 | Routes (`/`, `/about`, `/porch` Shelter Cam, `/feeder` Feeder Cam), root layout, globals                                                               |
-| `src/components/`                                          | Feature UI: `Header`, `Footer`, `HomePage`, `About`, `PorchClips`, `FeederClips`, `FeedButton`, `SplashBackground`, `UtilityNotice`, `GaRouteListener` |
-| `src/constants/`, `src/hooks/`, `src/types/`, `src/utils/` | Shared non-UI modules (as needed)                                                                                                                      |
-| `proxy/`                                                   | Express signed-cookie proxy for local test CDN                                                                                                         |
-| `scripts/`                                                 | Bastion SSH, Sentry source maps, preflight                                                                                                             |
-| `cloudformation/`                                          | S3 / CloudFront / Route 53 stack                                                                                                                       |
-| `cypress/`                                                 | E2E smoke                                                                                                                                              |
-| `docs/`                                                    | Governance                                                                                                                                             |
+| Path                                                       | Role                                                                                                                                                                   |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                 | Routes (`/`, `/about`, `/porch` Shelter Cam, `/feeder` Feeder Cam), root layout, globals                                                                               |
+| `src/components/`                                          | Feature UI: `Header`, `Footer`, `HomePage`, `About`, `PorchClips`, `FeederClips`, `FeedButton`, `SystemStatus`, `SplashBackground`, `UtilityNotice`, `GaRouteListener` |
+| `src/constants/`, `src/hooks/`, `src/types/`, `src/utils/` | Shared non-UI modules (as needed)                                                                                                                                      |
+| `proxy/`                                                   | Express signed-cookie proxy for local test CDN                                                                                                                         |
+| `scripts/`                                                 | Bastion SSH, Sentry source maps, preflight                                                                                                                             |
+| `cloudformation/`                                          | S3 / CloudFront / Route 53 stack                                                                                                                                       |
+| `cypress/`                                                 | E2E smoke                                                                                                                                                              |
+| `docs/`                                                    | Governance                                                                                                                                                             |
 
 ---
 

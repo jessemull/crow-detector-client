@@ -9,9 +9,6 @@ export const clipCardMetaClassName =
   'flex items-baseline justify-between gap-3 px-5 py-4 md:px-6 md:py-5';
 
 /** Same type as the Shelter Cam / Feeder Cam blurbs. */
-export const statusLineClassName =
-  'mx-auto mb-6 max-w-xl text-center font-urbanist text-base font-medium leading-relaxed tracking-[-0.32px] text-cc-ink/70 md:text-lg';
-
 const recordedAtFormat: Intl.DateTimeFormatOptions = {
   weekday: 'long',
   month: 'short',
@@ -116,9 +113,9 @@ export const LazyClipVideo: React.FC<LazyClipVideoProps> = ({
 /** Same footprint as a loaded visit card so the list does not jump. */
 export const ClipCardSkeleton: React.FC = () => (
   <article className={clipCardClassName} aria-hidden="true">
-    <div className="aspect-video w-full animate-pulse bg-black/[0.06] motion-reduce:animate-none" />
+    <div className="aspect-video w-full animate-pulse bg-black/[0.10] motion-reduce:animate-none" />
     <div className={clipCardMetaClassName}>
-      <div className="h-5 w-44 animate-pulse rounded-md bg-black/[0.06] motion-reduce:animate-none md:h-6 md:w-52" />
+      <div className="h-5 w-44 animate-pulse rounded-md bg-black/[0.10] motion-reduce:animate-none md:h-6 md:w-52" />
     </div>
   </article>
 );
