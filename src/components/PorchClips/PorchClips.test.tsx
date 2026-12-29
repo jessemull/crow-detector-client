@@ -157,7 +157,7 @@ describe('PorchClips', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Shelter Cam' })
         .parentElement?.className
-    ).toContain('mb-7');
+    ).toContain('lg:mb-8');
 
     await act(async () => {
       resolveFetch?.({
@@ -195,7 +195,7 @@ describe('PorchClips', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Shelter Cam' })
         .parentElement?.className
-    ).toContain('mb-4');
+    ).toContain('mb-[11px]');
   });
 
   it('shows a status line when the API fails', async () => {

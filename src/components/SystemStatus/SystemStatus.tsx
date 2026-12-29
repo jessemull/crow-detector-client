@@ -19,6 +19,13 @@ const WEATHER: Record<WeatherRating, LucideIcon> = {
   Poor: CloudRain,
 };
 
+// The server rates rain chance; these are the words for it.
+const WEATHER_WORDS: Record<WeatherRating, string> = {
+  Good: 'Dry',
+  Fair: 'Showers',
+  Poor: 'Rainy',
+};
+
 const Mark = ({ light }: { light: Light }) => (
   <span
     aria-hidden="true"
@@ -61,7 +68,7 @@ const Disclosure = ({
         onClick={onOpen}
         onFocus={onOpen}
         onBlur={onClose}
-        className="flex cursor-default items-center gap-2"
+        className="flex cursor-default items-center gap-2 whitespace-nowrap"
       >
         {label}
       </button>
@@ -115,9 +122,11 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
   return (
     <div
       data-testid={pending ? 'status-placeholder' : undefined}
-      className={`mb-8 items-center gap-4 font-urbanist text-base font-medium tracking-[-0.32px] text-cc-ink/70 ${
-        // Phones wrap a column to two lines, so room is held for both.
-        middle ? 'grid min-h-12 grid-cols-3 sm:min-h-6' : 'flex justify-between'
+      className={`items-center gap-2 font-urbanist text-sm font-medium tracking-[-0.32px] text-cc-ink/70 sm:gap-4 sm:text-base ${
+        // Side columns share the spare width, so the middle stays centred.
+        middle
+          ? 'mb-3 grid grid-cols-[1fr_auto_1fr] lg:mb-8'
+          : 'mb-8 flex justify-between'
       } ${pending ? '' : 'content-fade-in'}`}
     >
       {pending ? (
@@ -172,7 +181,12 @@ const SystemStatus = ({ status, middle }: SystemStatusProps) => {
           label={
             <>
               <WeatherIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Weather: {weather?.rating ?? 'Unknown'}
+              {/* One flex item, so the row gap does not split the phrase. */}
+              <span>
+                {/* Phones have no room for the label, so only readers get it. */}
+                <span className="max-sm:sr-only">Weather: </span>
+                {weather ? WEATHER_WORDS[weather.rating] : 'Unknown'}
+              </span>
             </>
           }
         >

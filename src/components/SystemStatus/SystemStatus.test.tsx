@@ -20,7 +20,7 @@ expect.extend(toHaveNoViolations);
 describe('SystemStatus', () => {
   it.each([
     ['Closed', 'Feed Button'],
-    ['Weather: Poor', 'Rain, 43°F. 80% chance of rain.'],
+    ['Weather: Rainy', 'Rain, 43°F. 80% chance of rain.'],
   ])('opens and closes the %s details', async (name, detail) => {
     const user = userEvent.setup();
     render(<SystemStatus status={status} />);
@@ -50,7 +50,7 @@ describe('SystemStatus', () => {
     const user = userEvent.setup();
     render(<SystemStatus status={status} />);
     const summary = screen.getByRole('button', { name: 'Closed' });
-    const weather = screen.getByRole('button', { name: 'Weather: Poor' });
+    const weather = screen.getByRole('button', { name: 'Weather: Rainy' });
 
     await user.hover(summary);
     await user.keyboard('{Escape}');
